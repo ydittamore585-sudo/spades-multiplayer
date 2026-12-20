@@ -26,9 +26,8 @@ button:disabled{opacity:.45}.ghost{background:#1c6b45;color:#fff}
 .playing-card.team-b{box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 -7px 0 #e07b1f}
 .chat-a{color:#8fc7ff}.chat-b{color:#ffc27d}
 .bidbtn.team-a{background:#0d5cab;color:#fff}.bidbtn.team-b{background:#9c4500;color:#fff}
-#seat-top{top:8px;left:50%;transform:translateX(-50%)}
-#seat-left{left:8px;top:42%}#seat-right{right:8px;top:42%}
-#seat-bottom{bottom:8px;left:50%;transform:translateX(-50%)}
+#table.six{min-height:400px}#table.six .seat{max-width:150px;font-size:12px;padding:4px 6px}
+#table.six #trick{inset:86px 70px}#table.six .playing-card{width:48px;height:68px;font-size:19px}
 #trick{position:absolute;inset:70px 90px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .playing-card{background:#fff;color:#111;border-radius:8px;width:56px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .playing-card.red{color:#c0392b}.playing-card small{font-size:11px;color:#555}
@@ -55,8 +54,9 @@ footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
  <div><input id="pin" placeholder="4-digit PIN" inputmode="numeric" maxlength="4">
  <button id="joinbtn">Join room</button></div>
  <p>Partnership Spades. Nil = bid 0. Bots fill empty seats. One small banner ad at the bottom — never fullscreen, never over your cards.</p>
- <p><span class="team-chip team-a">● Blue team</span> vs <span class="team-chip team-b">◆ Orange team</span> — your partner sits across from you, marked ★ PARTNER.</p>
+ <p><span class="team-chip team-a">● Blue team</span> vs <span class="team-chip team-b">◆ Orange team</span> — 4-player: partner across from you (★ PARTNER). 6-player: 2 teams of 3, teammates every other seat (★ TEAMMATE), double deck minus both 2♦ = 102 cards, 17 each; identical twin played later wins the trick.</p>
  <div>Room rules (host):
+  <label>Players <select id="opt-players"><option value="4" selected>4</option><option value="6">6</option></select></label>
   <label>Target <select id="opt-target"><option>250</option><option selected>500</option><option>1000</option></select></label>
   <label><input type="checkbox" id="opt-nil" checked style="width:auto"> Nil</label>
   <label><input type="checkbox" id="opt-bags" checked style="width:auto"> Bag penalty</label>
@@ -68,8 +68,7 @@ footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
  <div class="card-ui" id="score"></div>
  <div id="status"></div>
  <div id="table">
-   <div class="seat" id="seat-top"></div><div class="seat" id="seat-left"></div>
-   <div class="seat" id="seat-right"></div><div class="seat" id="seat-bottom"></div>
+   <div id="seats"></div>
    <div id="trick"></div>
  </div>
  <div id="actions" class="card-ui" style="text-align:center"></div>
@@ -117,7 +116,7 @@ const SPADES_ADS={enabled:true,format:'banner',adsenseClient:'',adsenseSlot:''};
 })();
 </script>
 <script>
-const BUILD='20261220c';document.getElementById('build').textContent='Build '+BUILD;
+const BUILD='20261220d';document.getElementById('build').textContent='Build '+BUILD;
 const $=id=>document.getElementById(id);
 let me=JSON.parse(localStorage.getItem('spades.me')||'null'),state=null,es=null;
 const SUIT={S:'♠',H:'♥',D:'♦',C:'♣'},RANK={11:'J',12:'Q',13:'K',14:'A'};
@@ -135,11 +134,11 @@ function connect(){
  es.onmessage=e=>{state=JSON.parse(e.data);render();};
  es.onerror=()=>{$('status').textContent='Connection lost — reconnecting… (your seat is kept)';};
 }
-$('create').onclick=async()=>{try{me=await post('/api/create',{name:$('name').value||'Player',options:{target:+$('opt-target').value,allowNil:$('opt-nil').checked,bagPenalty:$('opt-bags').checked,leadSpadesAnytime:$('opt-lead').checked}});localStorage.setItem('spades.me',JSON.stringify(me));connect();}catch(e){$('err').textContent=e.message;}};
+$('create').onclick=async()=>{try{me=await post('/api/create',{name:$('name').value||'Player',options:{playerCount:+$('opt-players').value,target:+$('opt-target').value,allowNil:$('opt-nil').checked,bagPenalty:$('opt-bags').checked,leadSpadesAnytime:$('opt-lead').checked}});localStorage.setItem('spades.me',JSON.stringify(me));connect();}catch(e){$('err').textContent=e.message;}};
 $('joinbtn').onclick=async()=>{try{const saved=me&&me.pin===$('pin').value?me.playerId:undefined;me=await post('/api/join',{pin:$('pin').value,name:$('name').value||'Player',playerId:saved});localStorage.setItem('spades.me',JSON.stringify(me));connect();}catch(e){$('err').textContent=e.message;}};
 $('chatsend').onclick=()=>{const t=$('chatin').value.trim();if(t){action({type:'chat',text:t});$('chatin').value='';}};
 $('hint').onclick=async()=>{try{const r=await post('/api/action',{pin:me.pin,playerId:me.playerId,type:'hint'});
- $('hintout').textContent=r.hint?'Suggested: '+r.hint.replace(/(d+)$/,(m)=>({11:'J',12:'Q',13:'K',14:'A'}[m]||m)).replace(/^S/,'♠').replace(/^H/,'♥').replace(/^D/,'♦').replace(/^C/,'♣'):('Suggested bid: '+(r.hintBid===0?'Nil':r.hintBid));
+ $('hintout').textContent=r.hint?'Suggested: '+(()=>{const m=/^([SHDC])(\d+)/.exec(r.hint);return m?(RANK[m[2]]||m[2])+SUIT[m[1]]:r.hint;})():('Suggested bid: '+(r.hintBid===0?'Nil':r.hintBid));
  document.querySelectorAll('#hand .playing-card').forEach(el=>{if(el.dataset.id===r.hint)el.style.outline='4px solid #4dd0e1';});}catch(e){$('hintout').textContent=e.message;}};
 $('chatin').onkeydown=e=>{if(e.key==='Enter')$('chatsend').click();};
 function legalIds(){
@@ -152,8 +151,9 @@ function legalIds(){
 }
 function seatHtml(s){
  const p=state.players[s];
+ const n=state.playerCount||4;
  const badge=s===state.you?'<span class="badge">YOU</span>'
-   :s===(state.you+2)%4?'<span class="badge">★ PARTNER</span>':'';
+   :s%2===state.you%2?(n===6?'<span class="badge">★ TEAMMATE</span>':'<span class="badge">★ PARTNER</span>'):'';
  if(!p)return `<div class="nm">Empty seat</div><div>${teamChip(s)}${badge}</div>`;
  const bid=state.bids[s]==null?'—':state.bids[s]===0?'Nil':state.bids[s];
  return `<div class="nm">${p.name}${s===state.dealer?' • dealer':''}</div>
@@ -164,10 +164,15 @@ function render(){
  const s=state,you=s.you;
  const pill=(team,who)=>`<span class="score-pill team-${TEAM[team].key}">${TEAM[team].label} ${who}: ${s.scores[team]} (bags ${s.bags[team]})</span>`;
  $('score').innerHTML=`<b>Room PIN ${s.pin}</b> — share it to invite &nbsp;|&nbsp; Hand ${s.handNumber||'—'}<br>
-  ${pill(you%2,'Us (you + ★ partner)')}${pill(1-you%2,'Them')} First to ${s.target}`;
- const pos={bottom:you,left:(you+1)%4,top:(you+2)%4,right:(you+3)%4};
- for(const[k,seat]of Object.entries(pos)){const el=$('seat-'+k);el.innerHTML=seatHtml(seat);
-   el.className=`seat team-${teamOf(seat).key}`;el.classList.toggle('turn',s.turn===seat);}
+  ${pill(you%2,(s.playerCount===6?'Us (you + ★ teammates)':'Us (you + ★ partner)'))}${pill(1-you%2,'Them')} First to ${s.target}`;
+ const n=s.playerCount||4;
+ $('table').classList.toggle('six',n===6);
+ // Seat spots around the table, relative to you at the bottom (+1 to your left).
+ const spots=n===6
+  ?['bottom:8px;left:50%;transform:translateX(-50%)','left:8px;bottom:16%','left:8px;top:10%','top:8px;left:50%;transform:translateX(-50%)','right:8px;top:10%','right:8px;bottom:16%']
+  :['bottom:8px;left:50%;transform:translateX(-50%)','left:8px;top:42%','top:8px;left:50%;transform:translateX(-50%)','right:8px;top:42%'];
+ $('seats').innerHTML=spots.map((style,rel)=>{const seat=(you+rel)%n;
+   return `<div class="seat team-${teamOf(seat).key}${s.turn===seat?' turn':''}" style="${style}">${seatHtml(seat)}</div>`;}).join('');
  const trick=s.trick.length?s.trick:(s.lastTrick?s.lastTrick.plays:[]);
  $('trick').innerHTML=trick.map(p=>`<div class="playing-card team-${teamOf(p.seat).key} ${'HD'.includes(p.card.suit)?'red':''}">${cardLabel(p.card)}<small>${teamOf(p.seat).label.split(' ')[0]} ${s.players[p.seat]?.name||''}</small></div>`).join('')
    ||'<div style="opacity:.8">♠</div>';
@@ -176,7 +181,7 @@ function render(){
    if(you===s.hostSeat)actions='<button onclick="action({type:\'start\'})">Fill with bots &amp; start</button>';}
  else if(s.phase==='bidding'){
    if(s.turn===you){status='Your bid (0 = Nil)';
-     actions=Array.from({length:14},(_,b)=>`<button class="bidbtn team-${teamOf(you).key}" onclick="action({type:'bid',bid:${b}})">${b===0?'Nil':b}</button>`).join('');}
+     actions=Array.from({length:(s.cardsPerPlayer||13)+1},(_,b)=>`<button class="bidbtn team-${teamOf(you).key}" onclick="action({type:'bid',bid:${b}})">${b===0?'Nil':b}</button>`).join('');}
    else status='Waiting for '+s.players[s.turn].name+' to bid…';}
  else if(s.phase==='playing')status=s.turn===you?'Your turn — tap a highlighted card':'Waiting for '+s.players[s.turn].name+'…';
  else if(s.phase==='trickEnd')status='Trick taken…';
@@ -189,7 +194,7 @@ function render(){
  document.querySelectorAll('#hand .playing-card.legal').forEach(el=>el.onclick=()=>action({type:'play',cardId:el.dataset.id}));
  {const played=s.playedCards||[];const bySuit={S:0,H:0,D:0,C:0};played.forEach(c=>bySuit[c.suit]++);
  const spadesOut=played.filter(c=>c.suit==='S').map(c=>RANK[c.rank]||c.rank).join(' ');
- $('counter').innerHTML='🂠 Cards played: '+played.length+'/52 — ♠'+bySuit.S+' ♥'+bySuit.H+' ♦'+bySuit.D+' ♣'+bySuit.C+(spadesOut?'<br>Spades out: '+spadesOut:'')+'<br>Rules: to '+s.target+(s.options.allowNil?', Nil on':', no Nil')+(s.options.bagPenalty?', bag penalty':', no bag penalty')+(s.options.leadSpadesAnytime?', lead spades anytime':'');}
+ $('counter').innerHTML='🂠 Cards played: '+played.length+'/'+(s.playerCount===6?102:52)+' — ♠'+bySuit.S+' ♥'+bySuit.H+' ♦'+bySuit.D+' ♣'+bySuit.C+(spadesOut?'<br>Spades out: '+spadesOut:'')+'<br>Rules: '+(s.playerCount===6?'6-player, 2 teams of 3, double deck minus both 2♦, 17 cards each, twin played later wins; ':'4-player; ')+'to '+s.target+(s.options.allowNil?', Nil on':', no Nil')+(s.options.bagPenalty?', bag penalty':', no bag penalty')+(s.options.leadSpadesAnytime?', lead spades anytime':'');}
  $('chatlog').innerHTML=s.chat.map(m=>`<div><b class="chat-${teamOf(m.seat).key}">${teamOf(m.seat).label.split(' ')[0]} ${m.name}:</b> ${m.text.replace(/</g,'&lt;')}</div>`).join('');
  $('chatlog').scrollTop=1e6;
  $('modbtns').innerHTML=s.players.map((p,seat)=>p&&seat!==you&&!p.bot?

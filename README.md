@@ -1,6 +1,6 @@
 # Spades — Multiplayer
 
-Partnership Spades for 4 players, built because the good Spades apps
+Partnership Spades for 4 or 6 players, built because the good Spades apps
 (e.g. NeuralPlay's *Spades - Expert AI*, 4.4★) are single-player only.
 
 ## Play
@@ -9,14 +9,20 @@ Partnership Spades for 4 players, built because the good Spades apps
 - Teams are color-coded everywhere — **● Blue** vs **◆ Orange** (never
   red/green, always symbol + label too): seat panels, name chips, bid pills,
   score pills, played cards, and chat names. You are badged **YOU**, your
-  partner **★ PARTNER**.
-  Lobby auto-starts when all 4 seats are filled; host can "Fill with bots & start".
+  partner **★ PARTNER** (6-player: **★ TEAMMATE**).
+  Lobby auto-starts when all seats are filled; host can "Fill with bots & start".
 - Standard rules: 13 tricks, bidding incl. **Nil** (bid 0, ±100), spades trump,
   follow suit, spades can't lead until broken (unless only spades left),
   bags (overtricks +1 each, every 10 bags = −100), first to **500**.
   Nil bidder's tricks count toward the team total.
-- Host room options: target 250/500/1000, Nil on/off, bag penalty on/off,
-  lead spades anytime.
+- **6-player mode** (host picks Players 4 or 6): **2 teams of 3**, teammates
+  every other seat (Blue seats 1/3/5, Orange 2/4/6). **Double deck with both
+  2♦ removed = 102 cards, 17 each**, 17 tricks. Every card has a twin; if
+  identical cards fall on one trick, **the one played later wins**. Bidding
+  (incl. Nil ±100), bags, and target work the same; team bid/tricks sum all
+  three teammates.
+- Host room options: players 4/6, target 250/500/1000, Nil on/off, bag
+  penalty on/off, lead spades anytime.
 - Chat with profanity filter, report, and block. Per-player redaction: the
   server only ever sends you your own hand. Reconnect keeps your seat.
 - Hint button (bid + card suggestion) and a played-cards counter.

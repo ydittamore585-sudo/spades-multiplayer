@@ -6,32 +6,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { deal, legalPlays, trickWinner, scoreHand, gameWinner, estimateBid, botChooseCard, teamOf, TARGET } from './lib/game.js';
+import { dealHands, cardsPerPlayer, legalPlays, trickWinner, scoreHand, gameWinner, estimateBid, botChooseCard, teamOf, TARGET } from './lib/game.js';
 
 const PORT = process.env.PORT || 3000;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const indexHtml = fs.readFileSync(path.join(here, 'public/index.html'), 'utf8');
 const rooms = new Map(); // pin -> room
-const BOT_NAMES = ['Bot Ace', 'Bot Queen', 'Bot King', 'Bot Jack'];
+const BOT_NAMES = ['Bot Ace', 'Bot Queen', 'Bot King', 'Bot Jack', 'Bot Ten', 'Bot Nine'];
+const BUILD = '20261220d';
 const BAD = ['fuck','shit','bitch','asshole','bastard','dick','pussy','nigger','faggot','whore','slut','cunt'];
 export const filterChat = t => BAD.reduce((s, w) => s.replace(new RegExp(w, 'gi'), '*'.repeat(w.length)), t).slice(0, 200);
 
-function newRoom() {
+function newRoom(playerCount = 4) {
   let pin;
   do pin = String(Math.floor(1000 + Math.random() * 9000)); while (rooms.has(pin));
   const room = {
-    pin, phase: 'lobby', dealer: 3, turn: null, leader: null,
-    players: [null, null, null, null], // {id(secret), name, bot, connected, blocked:Set<seat>}
-    hands: [[], [], [], []], bids: [null, null, null, null], tricksWon: [0, 0, 0, 0],
+    pin, phase: 'lobby', dealer: playerCount - 1, playerCount, turn: null, leader: null,
+    players: Array(playerCount).fill(null), // {id(secret), name, bot, connected, blocked:Set<seat>}
+    hands: Array.from({length:playerCount},()=>[]), bids: Array(playerCount).fill(null), tricksWon: Array(playerCount).fill(0),
     trick: [], lastTrick: null, spadesBroken: false, scores: [0, 0], bags: [0, 0],
-    handNumber: 0, lastHand: null, winner: null, chat: [], reports: [], timer: null, hostSeat: 0, playedCards: [], options: { target: 500, allowNil: true, bagPenalty: true, leadSpadesAnytime: false },
+    handNumber: 0, lastHand: null, winner: null, chat: [], reports: [], timer: null, hostSeat: 0, playedCards: [], options: { playerCount, target: 500, allowNil: true, bagPenalty: true, leadSpadesAnytime: false },
   };
   rooms.set(pin, room);
   return room;
 }
 function snapshot(room, seat) {
   return {
-    pin: room.pin, phase: room.phase, you: seat, hostSeat: room.hostSeat,
+    pin: room.pin, phase: room.phase, you: seat, hostSeat: room.hostSeat, playerCount: room.playerCount, cardsPerPlayer: cardsPerPlayer(room.playerCount),
     players: room.players.map((p, s) => p ? { seat: s, name: p.name, bot: !!p.bot, connected: !!p.connected, handCount: room.hands[s].length } : null),
     hand: seat != null ? room.hands[seat] : [],
     bids: room.bids, tricksWon: room.tricksWon, trick: room.trick, lastTrick: room.lastTrick,
@@ -50,21 +51,21 @@ function broadcast(room) {
 function schedule(room, ms, fn) { clearTimeout(room.timer); room.timer = setTimeout(() => { fn(); broadcast(room); maybeBot(room); }, ms); }
 
 function startHand(room) {
-  room.hands = deal();
-  room.bids = [null, null, null, null];
-  room.tricksWon = [0, 0, 0, 0];
+  room.hands = dealHands(room.playerCount);
+  room.bids = Array(room.playerCount).fill(null);
+  room.tricksWon = Array(room.playerCount).fill(0);
   room.trick = []; room.lastTrick = null; room.spadesBroken = room.options.leadSpadesAnytime; room.playedCards = [];
   room.handNumber++;
   room.phase = 'bidding';
-  room.turn = (room.dealer + 1) % 4;
+  room.turn = (room.dealer + 1) % room.playerCount;
 }
 function startGame(room) {
   room.scores = [0, 0]; room.bags = [0, 0]; room.handNumber = 0; room.winner = null; room.lastHand = null;
-  room.dealer = Math.floor(Math.random() * 4);
+  room.dealer = Math.floor(Math.random() * room.playerCount);
   startHand(room);
 }
 function fillBots(room) {
-  for (let s = 0; s < 4; s++) if (!room.players[s])
+  for (let s = 0; s < room.playerCount; s++) if (!room.players[s])
     room.players[s] = { id: 'bot-' + crypto.randomUUID(), name: BOT_NAMES[s], bot: true, connected: true, blocked: new Set() };
 }
 function maybeAutoStart(room) {
@@ -74,8 +75,8 @@ function applyBid(room, seat, bid) {
   room.bids[seat] = bid;
   if (room.bids.every(b => b != null)) {
     room.phase = 'playing';
-    room.leader = room.turn = (room.dealer + 1) % 4;
-  } else room.turn = (seat + 1) % 4;
+    room.leader = room.turn = (room.dealer + 1) % room.playerCount;
+  } else room.turn = (seat + 1) % room.playerCount;
 }
 function applyPlay(room, seat, cardId) {
   const hand = room.hands[seat];
@@ -87,7 +88,7 @@ function applyPlay(room, seat, cardId) {
   hand.splice(idx, 1); room.playedCards.push(card);
   if (card.suit === 'S') room.spadesBroken = true;
   room.trick.push({ seat, card });
-  if (room.trick.length < 4) { room.turn = (seat + 1) % 4; return null; }
+  if (room.trick.length < room.playerCount) { room.turn = (seat + 1) % room.playerCount; return null; }
   room.phase = 'trickEnd'; room.turn = null;
   const winSeat = trickWinner(room.trick);
   schedule(room, 1300, () => {
@@ -108,7 +109,7 @@ function endHand(room) {
   room.winner = gameWinner(room.scores, room.options.target);
   if (room.winner != null) { room.phase = 'gameOver'; room.turn = null; return; }
   room.phase = 'handEnd'; room.turn = null;
-  room.dealer = (room.dealer + 1) % 4;
+  room.dealer = (room.dealer + 1) % room.playerCount;
   schedule(room, 5000, () => startHand(room));
 }
 function maybeBot(room) {
@@ -136,7 +137,7 @@ function act(room, seat, a) {
     case 'bid': {
       if (room.phase !== 'bidding' || room.turn !== seat) return 'not your bid';
       const bid = Number(a.bid);
-      if (!Number.isInteger(bid) || bid < 0 || bid > 13) return 'bid 0 (Nil) to 13';
+      if (!Number.isInteger(bid) || bid < 0 || bid > cardsPerPlayer(room.playerCount)) return 'bid 0 (Nil) to ' + cardsPerPlayer(room.playerCount);
       if (bid === 0 && !room.options.allowNil) return 'Nil is off in this room';
       applyBid(room, seat, bid); return null;
     }
@@ -172,11 +173,13 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(indexHtml);
   }
-  if (url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size });
+  if (url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size, build: BUILD });
   if (url.pathname === '/api/create' && req.method === 'POST') {
     const { name, options } = await readBody(req);
-    const room = newRoom();
+    const playerCount = Number(options?.playerCount) === 6 ? 6 : 4;
+    const room = newRoom(playerCount);
     if (options) room.options = {
+      playerCount,
       target: [250, 500, 1000].includes(Number(options.target)) ? Number(options.target) : 500,
       allowNil: options.allowNil !== false,
       bagPenalty: options.bagPenalty !== false,

@@ -15,7 +15,7 @@ test('teams: Blue vs Orange with symbol + label, never red/green or color alone'
 });
 
 test('teams: seats, bids, score, trick cards, chat all carry the team', () => {
-  assert.match(html, /el\.className=`seat team-\$\{teamOf\(seat\)\.key\}`/);
+  assert.match(html, /class="seat team-\$\{teamOf\(seat\)\.key\}/);
   assert.match(html, /teamChip\(s\)/); // name chip on every seat
   assert.match(html, /class="bid team-\$\{teamOf\(s\)\.key\}"/); // bid pill
   assert.match(html, /score-pill team-\$\{TEAM\[team\]\.key\}/); // score pills
@@ -26,5 +26,6 @@ test('teams: seats, bids, score, trick cards, chat all carry the team', () => {
 
 test('teams: YOU and ★ PARTNER badges mark your pair', () => {
   assert.match(html, /<span class="badge">YOU<\/span>/);
-  assert.match(html, /s===\(state\.you\+2\)%4\?'<span class="badge">★ PARTNER<\/span>'/);
+  // Same-parity seats are your team: ★ PARTNER in 4-player, ★ TEAMMATE in 6.
+  assert.match(html, /s%2===state\.you%2\?\(n===6\?'<span class="badge">★ TEAMMATE<\/span>':'<span class="badge">★ PARTNER<\/span>'\)/);
 });

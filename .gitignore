@@ -1,2 +1,10 @@
-node_modules/
+node_modules
+android/build
+android/app/build
+android/.gradle
+android/keystore.properties
+keystore/
+*.keystore
 .env
+play-store/*.aab
+play-store/*.apk

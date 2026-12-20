@@ -75,3 +75,15 @@ Zero dependencies — Node 18+ only.
 `render.yaml` is included. On Render: New → Blueprint → pick this repo →
 Apply. Free tier sleeps when idle; first join after a quiet spell waits
 ~30–60s. Rooms are in-memory, so a restart clears active games.
+
+## Android / Play (Dec 20, 2026)
+Capacitor wrapper, package `com.muddycreekdevelopments.spades`, app name **Spades**.
+UI bundled in `mobile/` (copy of `public/index.html` with API base pointed at the
+Render server; server sends CORS headers for the WebView origin). Build:
+`play-store/Spades-1.0.0.aab` + `.apk` (1.0.0/vc1, INTERNET only).
+Keystore `keystore/spades-release.keystore` (alias spades) + password in
+`android/keystore.properties`, both mode 600, gitignored — **back both up;
+all updates must use this key**. Listing/privacy/data-safety in
+`play-store/LISTING.md`; privacy https://muddycreekdevelopments.com/privacy/spades.
+Ads: no AdMob SDK yet, banner placeholder only, Play Ads declaration = No.
+Future AdMob banner unit only, never fullscreen. Not install-tested yet.

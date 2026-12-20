@@ -165,10 +165,10 @@ function act(room, seat, a) {
     default: return 'unknown action';
   }
 }
-const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type'}; const json=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json',...CORS});res.end(JSON.stringify(obj));};
 const readBody = req => new Promise(r => { let d = ''; req.on('data', c => d += c); req.on('end', () => { try { r(JSON.parse(d || '{}')); } catch { r({}); } }); });
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => { if(req.method==='OPTIONS'){res.writeHead(204,CORS);return res.end();}
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(indexHtml);
@@ -221,7 +221,7 @@ const server = http.createServer(async (req, res) => {
     if (!room) return json(res, 404, { error: 'room not found' });
     const seat = room.players.findIndex(p => p && p.id === url.searchParams.get('playerId'));
     if (seat < 0) return json(res, 403, { error: 'not in this room' });
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive',...CORS});
     const client = { res, seat };
     if (!clients.has(room.pin)) clients.set(room.pin, new Set());
     clients.get(room.pin).add(client);

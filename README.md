@@ -16,7 +16,7 @@ Partnership Spades for 4 players, built because the good Spades apps
 - Chat with profanity filter, report, and block. Per-player redaction: the
   server only ever sends you your own hand. Reconnect keeps your seat.
 - Hint button (bid + card suggestion) and a played-cards counter.
-- No ads, no accounts, no blind nil.
+- One small banner ad at the bottom (see Ads), no accounts, no blind nil.
 
 ## Bot behavior (from Spades - Expert AI review complaints)
 Reviews praise customization/hints/card counter/fast pace, and complain that
@@ -31,8 +31,28 @@ freezes, and no multiplayer. Ours addresses each:
 - Nil only on a genuinely weak hand (no A/K, ≤3 spades, none above 9).
   No blind nil, so no rigged-feeling blind-nil comebacks; bots see only
   their own hand + public plays, same as a human.
-- No ads. Lightweight page, auto-reconnect with seat kept.
+- Ads are banner-only and small (below), never the intrusive kind reviewers
+  complain about. Lightweight page, auto-reconnect with seat kept.
 Not carried over (single-player-only features): undo, replay, TRAM claim.
+
+## Ads (banner only — owner's rule)
+Ads make the money, so there is exactly one ad slot, kept small and
+non-annoying:
+- **Banner only. Never fullscreen, interstitial, rewarded, or pop-up.**
+- In normal page flow at the very bottom, below the table, hand, chat, and
+  footer — not fixed/absolute — so it can never cover cards or buttons.
+- Reserved 50px height (max 728px wide), so the layout never shifts when
+  an ad loads. Not dismissible; small is the trade-off that keeps it earning.
+- Web: AdSense-ready. `SPADES_ADS` in `public/index.html` holds
+  `adsenseClient` (`ca-pub-…`) and `adsenseSlot` (banner unit id). Both are
+  empty today, so a house placeholder shows and **no ad script loads**.
+  To go live: create a horizontal banner unit in AdSense, fill in those two
+  values, redeploy, and add the site's `ads.txt` per AdSense instructions.
+- Future Play/Android build: **AdMob banner unit only**, same placement
+  rule (small bottom banner inside the layout, with content padded clear of
+  it). Shipping ads means updating the Play Ads declaration, Data Safety
+  (advertising ID), content rating, and listing in that same release, and
+  using AdMob test ads until the release build is verified.
 
 ## Run locally
 ```sh

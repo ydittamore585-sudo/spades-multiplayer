@@ -24,6 +24,13 @@ button:disabled{opacity:.45}.ghost{background:#1c6b45;color:#fff}
 #status{font-size:18px;font-weight:700;text-align:center;margin:8px}
 #chatlog{height:110px;overflow-y:auto;background:rgba(0,0,0,.3);border-radius:10px;padding:8px;font-size:14px}
 footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
+/* Ads: small banner ONLY. In normal page flow at the bottom (never fixed/
+   absolute), so it can never cover cards or buttons. Reserved height =
+   no layout shift when a real ad loads. Never fullscreen/interstitial. */
+.ad-banner{position:relative;margin:12px auto 4px;width:min(100%,728px);height:50px;overflow:hidden;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.18);border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center}
+.ad-banner .ad-label{position:absolute;top:2px;left:6px;font-size:9px;letter-spacing:.08em;opacity:.55;text-transform:uppercase}
+.ad-banner .ad-house{font-size:14px;opacity:.85;padding:0 12px}
+.ad-banner ins.adsbygoogle{display:block;width:100%;height:50px}
 .bidbtn{min-width:52px}.err{color:#ffb3b3;font-weight:700}
 </style></head><body><div class="wrap">
 <h1>♠ Spades — Multiplayer</h1>
@@ -32,7 +39,7 @@ footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
  <button id="create">Create room</button></div>
  <div><input id="pin" placeholder="4-digit PIN" inputmode="numeric" maxlength="4">
  <button id="joinbtn">Join room</button></div>
- <p>Partnership Spades. Nil = bid 0. Bots fill empty seats. No ads.</p>
+ <p>Partnership Spades. Nil = bid 0. Bots fill empty seats. One small banner ad at the bottom — never fullscreen, never over your cards.</p>
  <div>Room rules (host):
   <label>Target <select id="opt-target"><option>250</option><option selected>500</option><option>1000</option></select></label>
   <label><input type="checkbox" id="opt-nil" checked style="width:auto"> Nil</label>
@@ -60,9 +67,41 @@ footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
  </div>
 </div>
 <footer><span id="build"></span> <button class="ghost" onclick="location.replace(location.pathname+'?fresh='+Date.now())">Refresh</button></footer>
+<!-- Small bottom banner slot (in-flow, below everything). House placeholder
+     until AdSense IDs are set in SPADES_ADS below. Banner only, by design. -->
+<div class="ad-banner" id="ad-banner" aria-label="Advertisement">
+ <span class="ad-label">Ad</span>
+ <span class="ad-house" id="ad-house">♠ Spades with friends — share your room PIN</span>
+</div>
 </div>
 <script>
-const BUILD='20261220a';document.getElementById('build').textContent='Build '+BUILD;
+/* ---- Ads config: banner ONLY, never fullscreen/interstitial ----
+   To turn on real ads: set adsenseClient ('ca-pub-…') and adsenseSlot
+   (the banner unit's slot id) from AdSense, then redeploy. Until then the
+   house placeholder above shows and no ad script is loaded at all.
+   Future Play/Android build: AdMob banner unit only, same rule — small
+   bottom banner in the layout, no interstitial/rewarded/fullscreen. */
+const SPADES_ADS={enabled:true,format:'banner',adsenseClient:'',adsenseSlot:''};
+(function loadBannerAd(){
+ if(!SPADES_ADS.enabled)return;
+ const client=SPADES_ADS.adsenseClient.trim(),slot=String(SPADES_ADS.adsenseSlot).trim();
+ if(!/^ca-pub-\d+$/.test(client)||!/^\d+$/.test(slot))return; // house placeholder stays
+ const box=document.getElementById('ad-banner');if(!box)return;
+ const ins=document.createElement('ins');
+ ins.className='adsbygoogle';
+ ins.dataset.adClient=client;ins.dataset.adSlot=slot;
+ ins.dataset.adFormat='horizontal';ins.dataset.fullWidthResponsive='false';
+ document.getElementById('ad-house')?.remove();
+ box.appendChild(ins);
+ const s=document.createElement('script');
+ s.async=true;s.crossOrigin='anonymous';
+ s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(client);
+ s.onload=()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}};
+ document.head.appendChild(s);
+})();
+</script>
+<script>
+const BUILD='20261220b';document.getElementById('build').textContent='Build '+BUILD;
 const $=id=>document.getElementById(id);
 let me=JSON.parse(localStorage.getItem('spades.me')||'null'),state=null,es=null;
 const SUIT={S:'♠',H:'♥',D:'♦',C:'♣'},RANK={11:'J',12:'Q',13:'K',14:'A'};

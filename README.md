@@ -6,6 +6,10 @@ Partnership Spades for 4 players, built because the good Spades apps
 ## Play
 - Host creates a room, gets a **4-digit PIN**, shares it. Friends join with the PIN.
 - Seats: you + partner across the table vs the other pair. Empty seats fill with bots.
+- Teams are color-coded everywhere — **● Blue** vs **◆ Orange** (never
+  red/green, always symbol + label too): seat panels, name chips, bid pills,
+  score pills, played cards, and chat names. You are badged **YOU**, your
+  partner **★ PARTNER**.
   Lobby auto-starts when all 4 seats are filled; host can "Fill with bots & start".
 - Standard rules: 13 tricks, bidding incl. **Nil** (bid 0, ±100), spades trump,
   follow suit, spades can't lead until broken (unless only spades left),

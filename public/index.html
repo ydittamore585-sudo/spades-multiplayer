@@ -9,8 +9,23 @@ input,button{font-size:17px;padding:10px 14px;border-radius:10px;border:0;margin
 input{width:180px}button{background:#f5c542;color:#222;font-weight:700;cursor:pointer}
 button:disabled{opacity:.45}.ghost{background:#1c6b45;color:#fff}
 #table{position:relative;background:radial-gradient(ellipse at center,#177a4b,#0b3d24);border-radius:20px;min-height:340px;padding:14px}
-.seat{position:absolute;text-align:center;font-size:14px;background:rgba(0,0,0,.35);border-radius:10px;padding:6px 10px;max-width:180px}
+.seat{position:absolute;text-align:center;font-size:14px;background:rgba(0,0,0,.35);border:3px solid transparent;border-radius:10px;padding:6px 10px;max-width:190px}
 .seat.turn{outline:3px solid #f5c542}.seat .nm{font-weight:700}
+/* Teams: Blue (●, seats 1&3) vs Orange (◆, seats 2&4) — blue/orange, never
+   red/green, and always paired with symbol + text label for accessibility. */
+.seat.team-a{background:rgba(7,52,96,.94);border-color:#6db3f2}
+.seat.team-b{background:rgba(92,45,0,.94);border-color:#ffb056}
+.seat.team-a .nm{color:#cfe8ff}.seat.team-b .nm{color:#ffe0b8}
+.team-chip{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;color:#fff;border-radius:999px;padding:1px 8px;margin:2px 0;vertical-align:middle}
+.team-chip.team-a,.score-pill.team-a,.bid.team-a{background:#0d5cab}
+.team-chip.team-b,.score-pill.team-b,.bid.team-b{background:#9c4500}
+.badge{display:inline-block;font-size:11px;font-weight:800;background:#fff;color:#1a1a1a;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+.score-pill{display:inline-block;color:#fff;font-weight:700;border-radius:10px;padding:4px 10px;margin:2px 4px 2px 0}
+.bid{display:inline-block;color:#fff;font-weight:800;border-radius:6px;padding:0 7px}
+.playing-card.team-a{box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 -7px 0 #0d5cab}
+.playing-card.team-b{box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 -7px 0 #e07b1f}
+.chat-a{color:#8fc7ff}.chat-b{color:#ffc27d}
+.bidbtn.team-a{background:#0d5cab;color:#fff}.bidbtn.team-b{background:#9c4500;color:#fff}
 #seat-top{top:8px;left:50%;transform:translateX(-50%)}
 #seat-left{left:8px;top:42%}#seat-right{right:8px;top:42%}
 #seat-bottom{bottom:8px;left:50%;transform:translateX(-50%)}
@@ -40,6 +55,7 @@ footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
  <div><input id="pin" placeholder="4-digit PIN" inputmode="numeric" maxlength="4">
  <button id="joinbtn">Join room</button></div>
  <p>Partnership Spades. Nil = bid 0. Bots fill empty seats. One small banner ad at the bottom — never fullscreen, never over your cards.</p>
+ <p><span class="team-chip team-a">● Blue team</span> vs <span class="team-chip team-b">◆ Orange team</span> — your partner sits across from you, marked ★ PARTNER.</p>
  <div>Room rules (host):
   <label>Target <select id="opt-target"><option>250</option><option selected>500</option><option>1000</option></select></label>
   <label><input type="checkbox" id="opt-nil" checked style="width:auto"> Nil</label>
@@ -101,11 +117,16 @@ const SPADES_ADS={enabled:true,format:'banner',adsenseClient:'',adsenseSlot:''};
 })();
 </script>
 <script>
-const BUILD='20261220b';document.getElementById('build').textContent='Build '+BUILD;
+const BUILD='20261220c';document.getElementById('build').textContent='Build '+BUILD;
 const $=id=>document.getElementById(id);
 let me=JSON.parse(localStorage.getItem('spades.me')||'null'),state=null,es=null;
 const SUIT={S:'♠',H:'♥',D:'♦',C:'♣'},RANK={11:'J',12:'Q',13:'K',14:'A'};
 const cardLabel=c=>(RANK[c.rank]||c.rank)+SUIT[c.suit];
+/* Team A = seats 0&2 (● Blue), Team B = seats 1&3 (◆ Orange). Color is
+   always backed by symbol + words, never color alone. */
+const TEAM=[{key:'a',label:'● Blue'},{key:'b',label:'◆ Orange'}];
+const teamOf=seat=>TEAM[seat%2===1?1:0];
+const teamChip=seat=>`<span class="team-chip team-${teamOf(seat).key}">${teamOf(seat).label}</span>`;
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'error');return d;}
 async function action(a){try{await post('/api/action',{pin:me.pin,playerId:me.playerId,...a});}catch(e){$('err').textContent=e.message;alert(e.message);}}
 function connect(){
@@ -130,44 +151,49 @@ function legalIds(){
  return new Set((f.length?f:hand).map(c=>c.id));
 }
 function seatHtml(s){
- const p=state.players[s];if(!p)return '<div class="nm">Empty seat</div>';
+ const p=state.players[s];
+ const badge=s===state.you?'<span class="badge">YOU</span>'
+   :s===(state.you+2)%4?'<span class="badge">★ PARTNER</span>':'';
+ if(!p)return `<div class="nm">Empty seat</div><div>${teamChip(s)}${badge}</div>`;
  const bid=state.bids[s]==null?'—':state.bids[s]===0?'Nil':state.bids[s];
- return `<div class="nm">${p.name}${s===state.you?' (you)':''}${s===state.dealer?' • dealer':''}</div>
- <div>Bid ${bid} • Tricks ${state.tricksWon[s]} • 🂠 ${p.handCount}${p.connected?'':' • offline'}</div>`;
+ return `<div class="nm">${p.name}${s===state.dealer?' • dealer':''}</div>
+ <div>${teamChip(s)}${badge}</div>
+ <div>Bid <span class="bid team-${teamOf(s).key}">${bid}</span> • Tricks ${state.tricksWon[s]} • 🂠 ${p.handCount}${p.connected?'':' • offline'}</div>`;
 }
 function render(){
  const s=state,you=s.you;
- $('score').innerHTML=`<b>Room PIN ${s.pin}</b> — share it to invite &nbsp;|&nbsp; Hand ${s.handNumber||'—'}
-  &nbsp;|&nbsp; <b>Us (you+partner): ${s.scores[you%2]}</b> (bags ${s.bags[you%2]})
-  &nbsp;|&nbsp; Them: ${s.scores[1-you%2]} (bags ${s.bags[1-you%2]}) &nbsp;|&nbsp; First to ${s.target}`;
+ const pill=(team,who)=>`<span class="score-pill team-${TEAM[team].key}">${TEAM[team].label} ${who}: ${s.scores[team]} (bags ${s.bags[team]})</span>`;
+ $('score').innerHTML=`<b>Room PIN ${s.pin}</b> — share it to invite &nbsp;|&nbsp; Hand ${s.handNumber||'—'}<br>
+  ${pill(you%2,'Us (you + ★ partner)')}${pill(1-you%2,'Them')} First to ${s.target}`;
  const pos={bottom:you,left:(you+1)%4,top:(you+2)%4,right:(you+3)%4};
- for(const[k,seat]of Object.entries(pos)){const el=$('seat-'+k);el.innerHTML=seatHtml(seat);el.classList.toggle('turn',s.turn===seat);}
+ for(const[k,seat]of Object.entries(pos)){const el=$('seat-'+k);el.innerHTML=seatHtml(seat);
+   el.className=`seat team-${teamOf(seat).key}`;el.classList.toggle('turn',s.turn===seat);}
  const trick=s.trick.length?s.trick:(s.lastTrick?s.lastTrick.plays:[]);
- $('trick').innerHTML=trick.map(p=>`<div class="playing-card ${'HD'.includes(p.card.suit)?'red':''}">${cardLabel(p.card)}<small>${s.players[p.seat]?.name||''}</small></div>`).join('')
+ $('trick').innerHTML=trick.map(p=>`<div class="playing-card team-${teamOf(p.seat).key} ${'HD'.includes(p.card.suit)?'red':''}">${cardLabel(p.card)}<small>${teamOf(p.seat).label.split(' ')[0]} ${s.players[p.seat]?.name||''}</small></div>`).join('')
    ||'<div style="opacity:.8">♠</div>';
  let status='',actions='';
  if(s.phase==='lobby'){status='Waiting for players — PIN '+s.pin;
    if(you===s.hostSeat)actions='<button onclick="action({type:\'start\'})">Fill with bots &amp; start</button>';}
  else if(s.phase==='bidding'){
    if(s.turn===you){status='Your bid (0 = Nil)';
-     actions=Array.from({length:14},(_,b)=>`<button class="bidbtn" onclick="action({type:'bid',bid:${b}})">${b===0?'Nil':b}</button>`).join('');}
+     actions=Array.from({length:14},(_,b)=>`<button class="bidbtn team-${teamOf(you).key}" onclick="action({type:'bid',bid:${b}})">${b===0?'Nil':b}</button>`).join('');}
    else status='Waiting for '+s.players[s.turn].name+' to bid…';}
  else if(s.phase==='playing')status=s.turn===you?'Your turn — tap a highlighted card':'Waiting for '+s.players[s.turn].name+'…';
  else if(s.phase==='trickEnd')status='Trick taken…';
- else if(s.phase==='handEnd'){const h=s.lastHand;status=`Hand over: Us ${h.points[you%2]>=0?'+':''}${h.points[you%2]}, Them ${h.points[1-you%2]>=0?'+':''}${h.points[1-you%2]}. Next hand soon…`;}
- else if(s.phase==='gameOver'){status=s.winner===you%2?'🏆 You win!':'Game over — they win.';
+ else if(s.phase==='handEnd'){const h=s.lastHand;status=`Hand over: ${TEAM[you%2].label} Us ${h.points[you%2]>=0?'+':''}${h.points[you%2]}, ${TEAM[1-you%2].label} Them ${h.points[1-you%2]>=0?'+':''}${h.points[1-you%2]}. Next hand soon…`;}
+ else if(s.phase==='gameOver'){status=s.winner===you%2?`🏆 ${TEAM[you%2].label} — you win!`:`Game over — ${TEAM[s.winner].label} wins.`;
    if(you===s.hostSeat)actions='<button onclick="action({type:\'rematch\'})">Rematch</button>';}
  $('status').textContent=status;$('actions').innerHTML=actions;$('actions').style.display=actions?'block':'none';
  const legal=legalIds();
- $('hand').innerHTML=s.hand.map(c=>`<div class="playing-card ${'HD'.includes(c.suit)?'red':''} ${legal.has(c.id)?'legal':'illegal'}" data-id="${c.id}">${cardLabel(c)}</div>`).join('');
+ $('hand').innerHTML=s.hand.map(c=>`<div class="playing-card team-${teamOf(you).key} ${'HD'.includes(c.suit)?'red':''} ${legal.has(c.id)?'legal':'illegal'}" data-id="${c.id}">${cardLabel(c)}</div>`).join('');
  document.querySelectorAll('#hand .playing-card.legal').forEach(el=>el.onclick=()=>action({type:'play',cardId:el.dataset.id}));
  {const played=s.playedCards||[];const bySuit={S:0,H:0,D:0,C:0};played.forEach(c=>bySuit[c.suit]++);
  const spadesOut=played.filter(c=>c.suit==='S').map(c=>RANK[c.rank]||c.rank).join(' ');
  $('counter').innerHTML='🂠 Cards played: '+played.length+'/52 — ♠'+bySuit.S+' ♥'+bySuit.H+' ♦'+bySuit.D+' ♣'+bySuit.C+(spadesOut?'<br>Spades out: '+spadesOut:'')+'<br>Rules: to '+s.target+(s.options.allowNil?', Nil on':', no Nil')+(s.options.bagPenalty?', bag penalty':', no bag penalty')+(s.options.leadSpadesAnytime?', lead spades anytime':'');}
- $('chatlog').innerHTML=s.chat.map(m=>`<div><b>${m.name}:</b> ${m.text.replace(/</g,'&lt;')}</div>`).join('');
+ $('chatlog').innerHTML=s.chat.map(m=>`<div><b class="chat-${teamOf(m.seat).key}">${teamOf(m.seat).label.split(' ')[0]} ${m.name}:</b> ${m.text.replace(/</g,'&lt;')}</div>`).join('');
  $('chatlog').scrollTop=1e6;
  $('modbtns').innerHTML=s.players.map((p,seat)=>p&&seat!==you&&!p.bot?
-   `${p.name}: <button class="ghost" onclick="action({type:'report',seat:${seat}});alert('Reported')">Report</button>
+   `<span class="chat-${teamOf(seat).key}"><b>${teamOf(seat).label.split(' ')[0]} ${p.name}</b></span>: <button class="ghost" onclick="action({type:'report',seat:${seat}});alert('Reported')">Report</button>
     <button class="ghost" onclick="action({type:'block',seat:${seat}})">Block</button>`:'').join(' ');
 }
 if(me){/* offer reconnect */$('pin').value=me.pin;}

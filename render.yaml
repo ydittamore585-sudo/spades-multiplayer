@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: spades-multiplayer
+    runtime: node
+    plan: free
+    buildCommand: echo "no build — zero dependencies"
+    startCommand: node server.js
+    healthCheckPath: /health

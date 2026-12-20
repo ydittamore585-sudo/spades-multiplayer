@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spades — Multiplayer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b3d24;color:#fff;min-height:100vh}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+h1{margin:6px 0;font-size:26px}.card-ui{background:#105434;border-radius:14px;padding:14px;margin:10px 0}
+input,button{font-size:17px;padding:10px 14px;border-radius:10px;border:0;margin:4px}
+input{width:180px}button{background:#f5c542;color:#222;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45}.ghost{background:#1c6b45;color:#fff}
+#table{position:relative;background:radial-gradient(ellipse at center,#177a4b,#0b3d24);border-radius:20px;min-height:340px;padding:14px}
+.seat{position:absolute;text-align:center;font-size:14px;background:rgba(0,0,0,.35);border-radius:10px;padding:6px 10px;max-width:180px}
+.seat.turn{outline:3px solid #f5c542}.seat .nm{font-weight:700}
+#seat-top{top:8px;left:50%;transform:translateX(-50%)}
+#seat-left{left:8px;top:42%}#seat-right{right:8px;top:42%}
+#seat-bottom{bottom:8px;left:50%;transform:translateX(-50%)}
+#trick{position:absolute;inset:70px 90px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.playing-card{background:#fff;color:#111;border-radius:8px;width:56px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.playing-card.red{color:#c0392b}.playing-card small{font-size:11px;color:#555}
+#hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+#hand .playing-card{cursor:pointer;width:60px;height:86px}
+#hand .playing-card.legal{outline:3px solid #f5c542;transform:translateY(-6px)}
+#hand .playing-card.illegal{opacity:.55}
+#status{font-size:18px;font-weight:700;text-align:center;margin:8px}
+#chatlog{height:110px;overflow-y:auto;background:rgba(0,0,0,.3);border-radius:10px;padding:8px;font-size:14px}
+footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
+.bidbtn{min-width:52px}.err{color:#ffb3b3;font-weight:700}
+</style></head><body><div class="wrap">
+<h1>♠ Spades — Multiplayer</h1>
+<div id="join" class="card-ui">
+ <div><input id="name" placeholder="Your name" maxlength="20">
+ <button id="create">Create room</button></div>
+ <div><input id="pin" placeholder="4-digit PIN" inputmode="numeric" maxlength="4">
+ <button id="joinbtn">Join room</button></div>
+ <p>Partnership Spades. Nil = bid 0. Bots fill empty seats. No ads.</p>
+ <div>Room rules (host):
+  <label>Target <select id="opt-target"><option>250</option><option selected>500</option><option>1000</option></select></label>
+  <label><input type="checkbox" id="opt-nil" checked style="width:auto"> Nil</label>
+  <label><input type="checkbox" id="opt-bags" checked style="width:auto"> Bag penalty</label>
+  <label><input type="checkbox" id="opt-lead" style="width:auto"> Lead spades anytime</label>
+ </div>
+ <p class="err" id="err"></p>
+</div>
+<div id="game" style="display:none">
+ <div class="card-ui" id="score"></div>
+ <div id="status"></div>
+ <div id="table">
+   <div class="seat" id="seat-top"></div><div class="seat" id="seat-left"></div>
+   <div class="seat" id="seat-right"></div><div class="seat" id="seat-bottom"></div>
+   <div id="trick"></div>
+ </div>
+ <div id="actions" class="card-ui" style="text-align:center"></div>
+ <div style="text-align:center"><button class="ghost" id="hint">💡 Hint</button> <span id="hintout"></span></div>
+ <div id="hand"></div>
+ <div class="card-ui" id="counter" style="font-size:14px"></div>
+ <div class="card-ui"><div id="chatlog"></div>
+  <input id="chatin" placeholder="Chat…" maxlength="200" style="width:65%">
+  <button id="chatsend">Send</button>
+  <div id="modbtns" style="font-size:13px"></div>
+ </div>
+</div>
+<footer><span id="build"></span> <button class="ghost" onclick="location.replace(location.pathname+'?fresh='+Date.now())">Refresh</button></footer>
+</div>
+<script>
+const BUILD='20261220a';document.getElementById('build').textContent='Build '+BUILD;
+const $=id=>document.getElementById(id);
+let me=JSON.parse(localStorage.getItem('spades.me')||'null'),state=null,es=null;
+const SUIT={S:'♠',H:'♥',D:'♦',C:'♣'},RANK={11:'J',12:'Q',13:'K',14:'A'};
+const cardLabel=c=>(RANK[c.rank]||c.rank)+SUIT[c.suit];
+async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'error');return d;}
+async function action(a){try{await post('/api/action',{pin:me.pin,playerId:me.playerId,...a});}catch(e){$('err').textContent=e.message;alert(e.message);}}
+function connect(){
+ $('join').style.display='none';$('game').style.display='block';
+ es=new EventSource(`/api/events?pin=${me.pin}&playerId=${me.playerId}`);
+ es.onmessage=e=>{state=JSON.parse(e.data);render();};
+ es.onerror=()=>{$('status').textContent='Connection lost — reconnecting… (your seat is kept)';};
+}
+$('create').onclick=async()=>{try{me=await post('/api/create',{name:$('name').value||'Player',options:{target:+$('opt-target').value,allowNil:$('opt-nil').checked,bagPenalty:$('opt-bags').checked,leadSpadesAnytime:$('opt-lead').checked}});localStorage.setItem('spades.me',JSON.stringify(me));connect();}catch(e){$('err').textContent=e.message;}};
+$('joinbtn').onclick=async()=>{try{const saved=me&&me.pin===$('pin').value?me.playerId:undefined;me=await post('/api/join',{pin:$('pin').value,name:$('name').value||'Player',playerId:saved});localStorage.setItem('spades.me',JSON.stringify(me));connect();}catch(e){$('err').textContent=e.message;}};
+$('chatsend').onclick=()=>{const t=$('chatin').value.trim();if(t){action({type:'chat',text:t});$('chatin').value='';}};
+$('hint').onclick=async()=>{try{const r=await post('/api/action',{pin:me.pin,playerId:me.playerId,type:'hint'});
+ $('hintout').textContent=r.hint?'Suggested: '+r.hint.replace(/(d+)$/,(m)=>({11:'J',12:'Q',13:'K',14:'A'}[m]||m)).replace(/^S/,'♠').replace(/^H/,'♥').replace(/^D/,'♦').replace(/^C/,'♣'):('Suggested bid: '+(r.hintBid===0?'Nil':r.hintBid));
+ document.querySelectorAll('#hand .playing-card').forEach(el=>{if(el.dataset.id===r.hint)el.style.outline='4px solid #4dd0e1';});}catch(e){$('hintout').textContent=e.message;}};
+$('chatin').onkeydown=e=>{if(e.key==='Enter')$('chatsend').click();};
+function legalIds(){
+ if(!state||state.phase!=='playing'||state.turn!==state.you)return new Set();
+ const hand=state.hand;
+ if(!state.trick.length){if(state.spadesBroken)return new Set(hand.map(c=>c.id));
+   const ns=hand.filter(c=>c.suit!=='S');return new Set((ns.length?ns:hand).map(c=>c.id));}
+ const led=state.trick[0].card.suit,f=hand.filter(c=>c.suit===led);
+ return new Set((f.length?f:hand).map(c=>c.id));
+}
+function seatHtml(s){
+ const p=state.players[s];if(!p)return '<div class="nm">Empty seat</div>';
+ const bid=state.bids[s]==null?'—':state.bids[s]===0?'Nil':state.bids[s];
+ return `<div class="nm">${p.name}${s===state.you?' (you)':''}${s===state.dealer?' • dealer':''}</div>
+ <div>Bid ${bid} • Tricks ${state.tricksWon[s]} • 🂠 ${p.handCount}${p.connected?'':' • offline'}</div>`;
+}
+function render(){
+ const s=state,you=s.you;
+ $('score').innerHTML=`<b>Room PIN ${s.pin}</b> — share it to invite &nbsp;|&nbsp; Hand ${s.handNumber||'—'}
+  &nbsp;|&nbsp; <b>Us (you+partner): ${s.scores[you%2]}</b> (bags ${s.bags[you%2]})
+  &nbsp;|&nbsp; Them: ${s.scores[1-you%2]} (bags ${s.bags[1-you%2]}) &nbsp;|&nbsp; First to ${s.target}`;
+ const pos={bottom:you,left:(you+1)%4,top:(you+2)%4,right:(you+3)%4};
+ for(const[k,seat]of Object.entries(pos)){const el=$('seat-'+k);el.innerHTML=seatHtml(seat);el.classList.toggle('turn',s.turn===seat);}
+ const trick=s.trick.length?s.trick:(s.lastTrick?s.lastTrick.plays:[]);
+ $('trick').innerHTML=trick.map(p=>`<div class="playing-card ${'HD'.includes(p.card.suit)?'red':''}">${cardLabel(p.card)}<small>${s.players[p.seat]?.name||''}</small></div>`).join('')
+   ||'<div style="opacity:.8">♠</div>';
+ let status='',actions='';
+ if(s.phase==='lobby'){status='Waiting for players — PIN '+s.pin;
+   if(you===s.hostSeat)actions='<button onclick="action({type:\'start\'})">Fill with bots &amp; start</button>';}
+ else if(s.phase==='bidding'){
+   if(s.turn===you){status='Your bid (0 = Nil)';
+     actions=Array.from({length:14},(_,b)=>`<button class="bidbtn" onclick="action({type:'bid',bid:${b}})">${b===0?'Nil':b}</button>`).join('');}
+   else status='Waiting for '+s.players[s.turn].name+' to bid…';}
+ else if(s.phase==='playing')status=s.turn===you?'Your turn — tap a highlighted card':'Waiting for '+s.players[s.turn].name+'…';
+ else if(s.phase==='trickEnd')status='Trick taken…';
+ else if(s.phase==='handEnd'){const h=s.lastHand;status=`Hand over: Us ${h.points[you%2]>=0?'+':''}${h.points[you%2]}, Them ${h.points[1-you%2]>=0?'+':''}${h.points[1-you%2]}. Next hand soon…`;}
+ else if(s.phase==='gameOver'){status=s.winner===you%2?'🏆 You win!':'Game over — they win.';
+   if(you===s.hostSeat)actions='<button onclick="action({type:\'rematch\'})">Rematch</button>';}
+ $('status').textContent=status;$('actions').innerHTML=actions;$('actions').style.display=actions?'block':'none';
+ const legal=legalIds();
+ $('hand').innerHTML=s.hand.map(c=>`<div class="playing-card ${'HD'.includes(c.suit)?'red':''} ${legal.has(c.id)?'legal':'illegal'}" data-id="${c.id}">${cardLabel(c)}</div>`).join('');
+ document.querySelectorAll('#hand .playing-card.legal').forEach(el=>el.onclick=()=>action({type:'play',cardId:el.dataset.id}));
+ {const played=s.playedCards||[];const bySuit={S:0,H:0,D:0,C:0};played.forEach(c=>bySuit[c.suit]++);
+ const spadesOut=played.filter(c=>c.suit==='S').map(c=>RANK[c.rank]||c.rank).join(' ');
+ $('counter').innerHTML='🂠 Cards played: '+played.length+'/52 — ♠'+bySuit.S+' ♥'+bySuit.H+' ♦'+bySuit.D+' ♣'+bySuit.C+(spadesOut?'<br>Spades out: '+spadesOut:'')+'<br>Rules: to '+s.target+(s.options.allowNil?', Nil on':', no Nil')+(s.options.bagPenalty?', bag penalty':', no bag penalty')+(s.options.leadSpadesAnytime?', lead spades anytime':'');}
+ $('chatlog').innerHTML=s.chat.map(m=>`<div><b>${m.name}:</b> ${m.text.replace(/</g,'&lt;')}</div>`).join('');
+ $('chatlog').scrollTop=1e6;
+ $('modbtns').innerHTML=s.players.map((p,seat)=>p&&seat!==you&&!p.bot?
+   `${p.name}: <button class="ghost" onclick="action({type:'report',seat:${seat}});alert('Reported')">Report</button>
+    <button class="ghost" onclick="action({type:'block',seat:${seat}})">Block</button>`:'').join(' ');
+}
+if(me){/* offer reconnect */$('pin').value=me.pin;}
+</script></body></html>

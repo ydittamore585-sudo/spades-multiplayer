@@ -1,6 +1,11 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spades — Multiplayer</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b3d24">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b3d24;color:#fff;min-height:100vh}
 .wrap{max-width:900px;margin:0 auto;padding:12px}
@@ -46,6 +51,27 @@ footer{text-align:center;opacity:.8;font-size:13px;padding:10px}
 .ad-banner .ad-house{font-size:14px;opacity:.85;padding:0 12px}
 .ad-banner ins.adsbygoogle{display:block;width:100%;height:50px}
 .bidbtn{min-width:52px}.err{color:#ffb3b3;font-weight:700}
+.seat{z-index:2}.seat .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trick{z-index:1}
+@media (max-width:640px){
+ .wrap{padding:8px}h1{font-size:22px}
+ #table{min-height:440px;padding:8px}
+ .seat{font-size:11px;line-height:1.35;padding:4px 5px;max-width:31%;width:31%;border-width:2px}
+ .seat .nm{font-size:12px}
+ .team-chip{font-size:10px;padding:0 6px}.badge{font-size:10px;padding:0 5px}
+ /* top/bottom seats centered but capped so side seats never touch them */
+ #seats .seat:nth-child(1),#seats .seat:nth-child(3){width:40%;max-width:40%}
+ #trick{inset:118px 33% 118px 33%}
+ .playing-card{width:44px;height:62px;font-size:18px}
+ .playing-card small{font-size:9px;max-width:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #hand .playing-card{width:52px;height:74px}
+ #table.six{min-height:480px}
+ #table.six .seat{font-size:10px;max-width:30%;width:30%}
+ #table.six #seats .seat:nth-child(1),#table.six #seats .seat:nth-child(4){width:38%;max-width:38%}
+ #table.six #trick{inset:118px 32% 118px 32%}
+ #table.six .playing-card{width:40px;height:56px;font-size:16px}
+ #status{font-size:16px}
+}
 </style></head><body><div class="wrap">
 <h1>♠ Spades — Multiplayer</h1>
 <div id="join" class="card-ui">
@@ -116,7 +142,7 @@ const SPADES_ADS={enabled:true,format:'banner',adsenseClient:'',adsenseSlot:''};
 })();
 </script>
 <script>
-const BUILD='20261220d';document.getElementById('build').textContent='Build '+BUILD;
+const BUILD='20261225a';document.getElementById('build').textContent='Build '+BUILD;
 const $=id=>document.getElementById(id);
 let me=JSON.parse(localStorage.getItem('spades.me')||'null'),state=null,es=null;
 const SUIT={S:'♠',H:'♥',D:'♦',C:'♣'},RANK={11:'J',12:'Q',13:'K',14:'A'};

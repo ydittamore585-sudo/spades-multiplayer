@@ -13,7 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const indexHtml = fs.readFileSync(path.join(here, 'public/index.html'), 'utf8');
 const rooms = new Map(); // pin -> room
 const BOT_NAMES = ['Bot Ace', 'Bot Queen', 'Bot King', 'Bot Jack', 'Bot Ten', 'Bot Nine'];
-const BUILD = '20261220d';
+const BUILD = '20261225a';
 const BAD = ['fuck','shit','bitch','asshole','bastard','dick','pussy','nigger','faggot','whore','slut','cunt'];
 export const filterChat = t => BAD.reduce((s, w) => s.replace(new RegExp(w, 'gi'), '*'.repeat(w.length)), t).slice(0, 200);
 
@@ -173,6 +173,8 @@ const server = http.createServer(async (req, res) => { if(req.method==='OPTIONS'
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(indexHtml);
   }
+  const STATIC={'/favicon.svg':['public/favicon.svg','image/svg+xml'],'/manifest.webmanifest':['public/manifest.webmanifest','application/manifest+json'],'/icons/icon-32.png':['public/icons/icon-32.png','image/png'],'/icons/icon-180.png':['public/icons/icon-180.png','image/png'],'/icons/icon-192.png':['public/icons/icon-192.png','image/png'],'/icons/icon-512.png':['public/icons/icon-512.png','image/png']};
+  if (STATIC[url.pathname]) { const [file,type]=STATIC[url.pathname]; try{res.writeHead(200,{'Content-Type':type,'Cache-Control':'public,max-age=86400'});return res.end(fs.readFileSync(path.join(here,file)));}catch{res.writeHead(404);return res.end();} }
   if (url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size, build: BUILD });
   if (url.pathname === '/api/create' && req.method === 'POST') {
     const { name, options } = await readBody(req);
